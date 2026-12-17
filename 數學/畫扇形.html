@@ -1,0 +1,1028 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>畫扇形</title>
+    <!-- 引入 Bootstrap 5 CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- 引入 Bootstrap Icons -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
+    <!-- 引入 Noto Sans TC 字體 -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            background-color: #f4f7fb;
+            color: #2c3e50;
+        }
+
+        /* 畫布容器與方格紙背景 */
+        .canvas-wrapper {
+            position: relative;
+            width: 100%;
+            background-color: #ffffff;
+            background-image:
+                linear-gradient(to right, rgba(59, 130, 246, 0.08) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(59, 130, 246, 0.08) 1px, transparent 1px),
+                linear-gradient(to right, rgba(59, 130, 246, 0.16) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(59, 130, 246, 0.16) 1px, transparent 1px);
+            background-size: 7px 7px, 7px 7px, 35px 35px, 35px 35px;
+            background-position: center center;
+            border-radius: 1rem;
+            box-shadow: inset 0 0 20px rgba(0, 0, 0, 0.03), 0 8px 24px rgba(149, 157, 165, 0.15);
+            overflow: hidden;
+            flex: 1 1 auto;
+            min-height: 320px;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* 步驟卡片樣式 */
+        .step-item {
+            cursor: pointer;
+            transition: all 0.2s ease;
+            border-left: 4px solid transparent;
+        }
+
+        .step-item:hover {
+            background-color: #f8faff;
+        }
+
+        .step-item.active {
+            background-color: #eef4ff;
+            border-left-color: #0d6efd;
+            color: #0a58ca;
+            font-weight: 500;
+        }
+
+        .sub-step-item {
+            padding-left: 2.2rem;
+            font-size: 0.92rem;
+        }
+
+        .badge-step {
+            width: 24px;
+            height: 24px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 50%;
+            font-size: 0.8rem;
+            margin-right: 0.5rem;
+        }
+
+        /* 進度滑桿樣式 */
+        .custom-range::-webkit-slider-thumb {
+            background: #0d6efd;
+        }
+
+        .navbar-brand {
+            font-weight: 700;
+            letter-spacing: 0.5px;
+        }
+
+        .concept-alert {
+            background: linear-gradient(135deg, #fff8e6 0%, #fff2cc 100%);
+            border: 1px solid #ffe599;
+            border-left: 5px solid #f59e0b;
+        }
+    </style>
+    <base target="_blank">
+</head>
+
+<body>
+
+    <!-- 頂部標題列 -->
+    <nav class="navbar navbar-expand-lg navbar-dark bg-primary shadow-sm mb-4">
+        <div class="container-fluid px-lg-5">
+            <a class="navbar-brand d-flex align-items-center" href="#">
+                <i class="bi bi-compass me-2 fs-4"></i>
+                <span>互動幾何教室：畫出圓心角為 110°、半徑 6 公分的扇形</span>
+            </a>
+            <div class="d-flex align-items-center text-white-50 small d-none d-md-flex">
+                <i class="bi bi-rulers me-1"></i> 比例尺：方格紙一大格 = 1 公分
+            </div>
+        </div>
+    </nav>
+
+    <!-- 主要內容區 -->
+    <div class="container-fluid px-lg-5 pb-5">
+        <div class="row g-4 align-items-stretch">
+
+            <!-- 左側：大型繪圖動畫畫布 -->
+            <div class="col-lg-7">
+                <div class="card border-0 shadow-sm rounded-4 p-3 bg-white h-100 d-flex flex-column">
+                    <!-- 畫布上方狀態列 -->
+                    <div class="d-flex justify-content-between align-items-center mb-2 px-1">
+                        <div class="d-flex align-items-center gap-2">
+                            <span id="currentStepBadge" class="badge bg-primary rounded-pill px-3 py-2 fs-6">步驟 1</span>
+                            <span id="currentStepTitle" class="fw-bold text-dark fs-5">量取半徑長度（6 公分）</span>
+                        </div>
+                        <button id="btnAutoAll" class="btn btn-outline-primary btn-sm rounded-pill px-3">
+                            <i class="bi bi-play-circle-fill me-1"></i> 全部自動演示
+                        </button>
+                    </div>
+
+                    <!-- Canvas 繪圖區 -->
+                    <div class="canvas-wrapper" id="canvasContainer">
+                        <canvas id="geoCanvas"></canvas>
+                    </div>
+
+                    <!-- 底部播放與進度控制列 -->
+                    <div class="mt-3 px-2">
+                        <div class="d-flex align-items-center gap-3 mb-2">
+                            <span class="small text-muted text-nowrap fw-medium">步驟進度</span>
+                            <input type="range" class="form-range custom-range" id="progressSlider" min="0" max="100"
+                                value="0">
+                            <span id="progressPercent" class="small text-primary fw-bold text-nowrap"
+                                style="width: 40px;">0%</span>
+                        </div>
+                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 pt-2 border-top">
+                            <div class="btn-group" role="group">
+                                <button id="btnPrev" class="btn btn-light border px-3">
+                                    <i class="bi bi-chevron-left me-1"></i> 上一步
+                                </button>
+                                <button id="btnPlayPause" class="btn btn-primary px-4">
+                                    <i class="bi bi-play-fill me-1" id="playIcon"></i> <span id="playText">播放動畫</span>
+                                </button>
+                                <button id="btnNext" class="btn btn-light border px-3">
+                                    下一步 <i class="bi bi-chevron-right ms-1"></i>
+                                </button>
+                            </div>
+                            <button id="btnReplay" class="btn btn-outline-secondary btn-sm px-3">
+                                <i class="bi bi-arrow-counterclockwise me-1"></i> 重播本步
+                            </button>
+                        </div>
+                    </div>
+                </div>
+               
+            </div>
+
+            <!-- 右側：步驟導覽卡片 -->
+            <div class="col-lg-5">
+                <div class="card border-0 shadow-sm rounded-4 overflow-hidden sticky-lg-top h-100" style="top: 1.5rem;">
+                    <div class="card-header bg-white border-bottom py-3 px-4">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <h5 class="mb-0 fw-bold text-dark"><i class="bi bi-list-check text-primary me-2"></i>作圖步驟導覽
+                            </h5>
+                            <span class="small text-muted" id="overallProgressText">1 / 7</span>
+                        </div>
+                        <div class="progress" style="height: 8px;">
+                            <div id="overallProgressBar"
+                                class="progress-bar progress-bar-striped progress-bar-animated bg-primary"
+                                role="progressbar" style="width: 14%"></div>
+                        </div>
+                    </div>
+
+                    <div class="list-group list-group-flush" id="stepList">
+                        <!-- 步驟 1 -->
+                        <div class="list-group-item step-item active py-3" data-step="0">
+                            <div class="d-flex align-items-start">
+                                <span class="badge-step bg-primary text-white">1</span>
+                                <div>
+                                    <div class="fw-bold">量取半徑長度</div>
+                                    <div class="small text-muted mt-1">打開圓規的兩隻腳，在具有<strong>刻度</strong>的直尺上，針尖對準 0、筆尖對準 6
+                                        公分處。</div>
+                                </div>
+                            </div>
+                        </div>
+                        <!-- 步驟 2 -->
+                        <div class="list-group-item step-item py-3" data-step="1">
+                            <div class="d-flex align-items-start">
+                                <span class="badge-step bg-secondary text-white">2</span>
+                                <div>
+                                    <div class="fw-bold">畫出半徑 6 公分的圓</div>
+                                    <div class="small text-muted mt-1">將圓規針尖固定於圓心 O，保持張開距離不變，旋轉 360° 畫出完整的圓。</div>
+                                </div>
+                            </div>
+                        </div>
+                        <!-- 步驟 3 -->
+                        <div class="list-group-item step-item py-3" data-step="2">
+                            <div class="d-flex align-items-start">
+                                <span class="badge-step bg-secondary text-white">3</span>
+                                <div>
+                                    <div class="fw-bold">畫出一條半徑</div>
+                                    <div class="small text-muted mt-1">直尺靠上圓心 O，向右水平畫出一條半徑 <span style="display: inline-block; border-top: 1px solid currentColor; padding-top: 1px; line-height: 1.1;">OA</span>，並標示長度「6 公分」。</div>
+                                </div>
+                            </div>
+                        </div>
+                        <!-- 步驟 4 標題 -->
+                        <div class="list-group-item bg-light py-2 px-3 fw-bold text-secondary small border-bottom">
+                            <i class="bi bi-pie-chart me-1"></i> 步驟 4：使用量角器畫出扇形
+                        </div>
+                        <!-- 步驟 4-1 -->
+                        <div class="list-group-item step-item sub-step-item py-2" data-step="3">
+                            <div class="fw-medium">4-1. 對齊量角器</div>
+                            <div class="small text-muted">中心點對準圓心 O，水平基準線（0°線）貼齊半徑 <span style="display: inline-block; border-top: 1px solid currentColor; padding-top: 1px; line-height: 1.1;">OA</span>。</div>
+                        </div>
+                        <!-- 步驟 4-2 -->
+                        <div class="list-group-item step-item sub-step-item py-2" data-step="4">
+                            <div class="fw-medium">4-2. 標記 110° 刻度</div>
+                            <div class="small text-muted">沿著 0° 逆時針找到 <strong>110°</strong> 刻度，在上方做個小圓點記號 $B'$。</div>
+                        </div>
+                        <!-- 步驟 4-3 -->
+                        <div class="list-group-item step-item sub-step-item py-2" data-step="5">
+                            <div class="fw-medium">4-3. 連接圓心與記號</div>
+                            <div class="small text-muted">移開量角器，用直尺將圓心 O 與小圓點記號連接起來，交圓周於點 B。</div>
+                        </div>
+                        <!-- 步驟 4-4 -->
+                        <div class="list-group-item step-item sub-step-item py-2" data-step="6">
+                            <div class="fw-medium">4-4. 標記半徑與圓心角</div>
+                            <div class="small text-muted">填滿扇形區域，並標記半徑「6 公分」與<strong>圓心角</strong>「110°」。</div>
+                        </div>
+                    </div>
+
+                    <div class="card-footer bg-light border-top py-3 px-4">
+                        <div class="small text-muted d-flex align-items-center justify-content-between">
+                            <span><i class="bi bi-info-circle me-1"></i> 目前提示</span>
+                            <!-- <span class="badge bg-info text-dark">比例 1cm = 35px</span> -->
+                        </div>
+                        <p id="stepHintBox" class="mb-0 mt-2 small text-dark bg-white p-2 rounded border">
+                            觀察直尺上的公分與毫米刻度，確保圓規針尖精準對準 0 刻度線。
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- Bootstrap JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+
+    <!-- 互動動畫邏輯 -->
+    <script>
+        const canvas = document.getElementById('geoCanvas');
+        const ctx = canvas.getContext('2d');
+        const container = document.getElementById('canvasContainer');
+
+        // 步驟定義
+        const STEPS = [
+            { badge: '步驟 1', title: '量取半徑長度（6 公分）', hint: '觀察直尺上的公分與毫米刻度，確保圓規針尖精準對準 0，筆尖對準 6 公分刻度。', duration: 2800 },
+            { badge: '步驟 2', title: '畫出半徑 6 公分的圓', hint: '圓規針尖固定在畫布中央的圓心 O，順時針旋轉一圈（360°）畫出圓周。', duration: 3000 },
+            { badge: '步驟 3', title: '畫出一條半徑 OA', hint: '將直尺靠齊圓心 O，向右水平畫出一條長度為 6 公分的半徑 OA。', duration: 2200 },
+            { badge: '步驟 4-1', title: '對齊量角器', hint: '將量角器的中心點精準對準圓心 O，0° 水平基準線貼齊半徑 OA。', duration: 2200 },
+            { badge: '步驟 4-2', title: '標記 110° 刻度', hint: '從右側 0° 開始逆時針讀取，找到 110° 的刻度並點上醒目的小圓點記號 B\'。', duration: 2200 },
+            { badge: '步驟 4-3', title: '連接圓心與記號', hint: '使用直尺將圓心 O 與 110° 方向的小圓點記號 B\' 連接起來，交圓周於點 B。', duration: 2400 },
+            { badge: '步驟 4-4', title: '完成扇形與標記', hint: '塗滿淡藍色扇形區域，並清楚標示兩條半徑「6 公分」及圓心角「110°」。', duration: 2200 }
+        ];
+
+        // 狀態變數
+        let currentStep = 0;
+        let progress = 0; // 0 到 1
+        let isPlaying = false;
+        let isAutoAll = false;
+        let lastTime = 0;
+        let animFrameId = null;
+
+        // 繪圖比例設定：邏輯座標系 800 x 600，1 cm = 35 px -> 半徑 6 cm = 210 px
+        const LOGICAL_W = 800;
+        const LOGICAL_H = 600;
+        const CM_TO_PX = 35;
+        const RADIUS_CM = 6;
+        const RADIUS_PX = RADIUS_CM * CM_TO_PX; // 210px
+        const CENTER_X = 400;
+        const CENTER_Y = 320; // 略微偏下，留空間給上方的 110° 量角器
+        const TARGET_ANGLE_DEG = 110;
+        const TARGET_ANGLE_RAD = (TARGET_ANGLE_DEG * Math.PI) / 180; // 逆時針角度
+
+        // UI 元素
+        const ui = {
+            badge: document.getElementById('currentStepBadge'),
+            title: document.getElementById('currentStepTitle'),
+            hint: document.getElementById('stepHintBox'),
+            slider: document.getElementById('progressSlider'),
+            percent: document.getElementById('progressPercent'),
+            btnPlay: document.getElementById('btnPlayPause'),
+            playIcon: document.getElementById('playIcon'),
+            playText: document.getElementById('playText'),
+            btnPrev: document.getElementById('btnPrev'),
+            btnNext: document.getElementById('btnNext'),
+            btnReplay: document.getElementById('btnReplay'),
+            btnAutoAll: document.getElementById('btnAutoAll'),
+            overallBar: document.getElementById('overallProgressBar'),
+            overallText: document.getElementById('overallProgressText'),
+            stepItems: document.querySelectorAll('.step-item')
+        };
+
+        // 緩動函數 (Ease In Out Cubic)
+        function easeInOut(t) {
+            return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+        }
+        function easeOut(t) {
+            return 1 - Math.pow(1 - t, 3);
+        }
+        function clamp(v, min, max) {
+            return Math.max(min, Math.min(max, v));
+        }
+
+        // 響應式調整 Canvas 解析度
+        function resizeCanvas() {
+            const rect = container.getBoundingClientRect();
+            const dpr = window.devicePixelRatio || 1;
+            canvas.width = rect.width * dpr;
+            canvas.height = rect.height * dpr;
+            draw();
+        }
+        window.addEventListener('resize', resizeCanvas);
+        if (window.ResizeObserver) {
+            new ResizeObserver(() => resizeCanvas()).observe(container);
+        }
+
+        // ==========================================
+        // 擬真幾何工具繪製函式
+        // ==========================================
+        
+        function drawRuler(x, y, lengthCm = 10, angleRad = 0, alpha = 1, highlight6 = false) {
+            if (alpha <= 0) return;
+            const totalW = (lengthCm + 1) * CM_TO_PX;
+            const startOffset = -0.5 * CM_TO_PX;
+            const height = 56;
+
+            ctx.save();
+            ctx.globalAlpha = alpha;
+            ctx.translate(x, y);
+            ctx.rotate(angleRad);
+
+            // 陰影
+            ctx.shadowColor = 'rgba(0, 0, 0, 0.15)';
+            ctx.shadowBlur = 10;
+            ctx.shadowOffsetY = 4;
+
+            // 直尺本體（微黃半透明壓克力質感）
+            ctx.fillStyle = 'rgba(255, 250, 230, 0.88)';
+            ctx.strokeStyle = '#d4a373';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.roundRect(startOffset, 0, totalW, height, 6);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.shadowColor = 'transparent';
+
+            // 高亮 0 到 6 公分區間
+            if (highlight6) {
+                ctx.fillStyle = 'rgba(13, 110, 253, 0.15)';
+                ctx.fillRect(0, 0, RADIUS_PX, height * 0.45);
+                ctx.strokeStyle = '#0d6efd';
+                ctx.lineWidth = 2.5;
+                ctx.beginPath();
+                ctx.moveTo(0, 0);
+                ctx.lineTo(RADIUS_PX, 0);
+                ctx.stroke();
+            }
+
+            // 繪製刻度線
+            ctx.strokeStyle = '#334155';
+            ctx.fillStyle = '#1e293b';
+            ctx.font = 'bold 13px "Noto Sans TC", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'top';
+
+            for (let mm = 0; mm <= lengthCm * 10; mm++) {
+                const tickX = mm * (CM_TO_PX / 10);
+                let tickH = 7;
+                if (mm % 10 === 0) {
+                    tickH = 18;
+                    ctx.lineWidth = 1.5;
+                    const cmVal = mm / 10;
+                    ctx.fillStyle = (highlight6 && cmVal === 6) ? '#0d6efd' : '#1e293b';
+                    ctx.fillText(cmVal.toString(), tickX, tickH + 4);
+                } else if (mm % 5 === 0) {
+                    tickH = 12;
+                    ctx.lineWidth = 1.2;
+                } else {
+                    ctx.lineWidth = 0.8;
+                }
+                ctx.beginPath();
+                ctx.moveTo(tickX, 0);
+                ctx.lineTo(tickX, tickH);
+                ctx.stroke();
+            }
+
+            // 單位標記
+            ctx.fillStyle = '#64748b';
+            ctx.font = '11px "Noto Sans TC", sans-serif';
+            ctx.textAlign = 'right';
+            ctx.fillText('cm', startOffset + totalW - 8, height - 18);
+
+            ctx.restore();
+        }
+
+        /**
+         * 繪製圓規
+         * @param {number} needleX - 針尖位置 X
+         * @param {number} needleY - 針尖位置 Y
+         * @param {number} pencilX - 筆尖位置 X
+         * @param {number} pencilY - 筆尖位置 Y
+         * @param {number} alpha - 透明度
+         */
+        function drawCompass(needleX, needleY, pencilX, pencilY, alpha = 1) {
+            if (alpha <= 0) return;
+            const dx = pencilX - needleX;
+            const dy = pencilY - needleY;
+            const dist = Math.hypot(dx, dy);
+            const midX = (needleX + pencilX) / 2;
+            const midY = (needleY + pencilY) / 2;
+
+            // 計算垂直方向使圓規頂部朝上（或朝外側）
+            const perpAngle = Math.atan2(dy, dx) - Math.PI / 2;
+            const armHeight = Math.max(120, Math.sqrt(Math.max(0, 175 * 175 - (dist / 2) * (dist / 2))));
+            const hingeX = midX + Math.cos(perpAngle) * armHeight;
+            const hingeY = midY + Math.sin(perpAngle) * armHeight;
+
+            ctx.save();
+            ctx.globalAlpha = alpha;
+            ctx.shadowColor = 'rgba(0, 0, 0, 0.2)';
+            ctx.shadowBlur = 8;
+            ctx.shadowOffsetY = 4;
+
+            // 繪製左腳（針尖側）
+            ctx.strokeStyle = '#64748b';
+            ctx.lineWidth = 7;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(hingeX, hingeY);
+            ctx.lineTo(needleX, needleY);
+            ctx.stroke();
+
+            // 針尖金屬光澤
+            ctx.strokeStyle = '#cbd5e1';
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.moveTo(hingeX, hingeY);
+            ctx.lineTo(needleX, needleY);
+            ctx.stroke();
+
+            // 繪製右腳（筆尖側）
+            ctx.strokeStyle = '#475569';
+            ctx.lineWidth = 7;
+            ctx.beginPath();
+            ctx.moveTo(hingeX, hingeY);
+            ctx.lineTo(pencilX, pencilY);
+            ctx.stroke();
+
+            // 鉛筆芯（藍色強調）
+            ctx.strokeStyle = '#0d6efd';
+            ctx.lineWidth = 4;
+            const pRatio = 0.85;
+            ctx.beginPath();
+            ctx.moveTo(hingeX + (pencilX - hingeX) * pRatio, hingeY + (pencilY - hingeY) * pRatio);
+            ctx.lineTo(pencilX, pencilY);
+            ctx.stroke();
+
+            // 頂部轉軸與握柄
+            ctx.fillStyle = '#0d6efd';
+            ctx.beginPath();
+            ctx.arc(hingeX, hingeY, 10, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#e2e8f0';
+            ctx.beginPath();
+            ctx.arc(hingeX, hingeY, 4, 0, Math.PI * 2);
+            ctx.fill();
+
+            // 針尖點
+            ctx.shadowColor = 'transparent';
+            ctx.fillStyle = '#dc3545';
+            ctx.beginPath();
+            ctx.arc(needleX, needleY, 3.5, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.restore();
+        }
+
+        /**
+         * 繪製半透明量角器
+         * @param {number} cx - 中心點 X
+         * @param {number} cy - 中心點 Y
+         * @param {number} radius - 量角器外半徑
+         * @param {number} alpha - 透明度
+         * @param {number} highlightAngleDeg - 高亮的刻度角度（可選）
+         */
+        function drawProtractor(cx, cy, radius = 190, alpha = 1, highlightAngleDeg = null) {
+            if (alpha <= 0) return;
+            ctx.save();
+            ctx.globalAlpha = alpha;
+            ctx.translate(cx, cy);
+
+            // 陰影
+            ctx.shadowColor = 'rgba(0, 0, 0, 0.15)';
+            ctx.shadowBlur = 12;
+
+            // 外半圓本體
+            ctx.fillStyle = 'rgba(224, 242, 254, 0.65)';
+            ctx.strokeStyle = '#0284c7';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(0, 0, radius, Math.PI, 0, false);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            // 內部挖空半圓（讓畫面更清爽）
+            ctx.shadowColor = 'transparent';
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+            ctx.beginPath();
+            ctx.arc(0, 0, radius * 0.55, Math.PI, 0, false);
+            ctx.closePath();
+            ctx.fill();
+            ctx.strokeStyle = 'rgba(2, 132, 199, 0.4)';
+            ctx.lineWidth = 1;
+            ctx.stroke();
+
+            // 水平基準線 (0° - 180°)
+            ctx.strokeStyle = '#0369a1';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(-radius, 0);
+            ctx.lineTo(radius, 0);
+            ctx.stroke();
+
+            // 中心十字對準點
+            ctx.beginPath();
+            ctx.moveTo(0, -14);
+            ctx.lineTo(0, 6);
+            ctx.stroke();
+            ctx.fillStyle = '#dc3545';
+            ctx.beginPath();
+            ctx.arc(0, 0, 4, 0, Math.PI * 2);
+            ctx.fill();
+
+            // 繪製 0° 到 180° 刻度
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            for (let deg = 0; deg <= 180; deg++) {
+                const rad = -(deg * Math.PI) / 180; // 逆時針為正角度
+                const cos = Math.cos(rad);
+                const sin = Math.sin(rad);
+
+                let innerR = radius - 8;
+                let lw = 0.8;
+                if (deg % 10 === 0) {
+                    innerR = radius - 18;
+                    lw = 1.6;
+                } else if (deg % 5 === 0) {
+                    innerR = radius - 13;
+                    lw = 1.2;
+                }
+
+                const isHighlight = highlightAngleDeg !== null && Math.abs(deg - highlightAngleDeg) < 0.5;
+                ctx.strokeStyle = isHighlight ? '#dc3545' : '#0f172a';
+                ctx.lineWidth = isHighlight ? 3 : lw;
+                ctx.beginPath();
+                ctx.moveTo(cos * innerR, sin * innerR);
+                ctx.lineTo(cos * radius, sin * radius);
+                ctx.stroke();
+
+                // 繪製每 10 度的數字（內圈：從右邊 0° 逆時針遞增）
+                if (deg % 10 === 0) {
+                    const numR = radius - 31;
+                    ctx.font = isHighlight ? 'bold 14px "Noto Sans TC"' : 'bold 11px "Noto Sans TC"';
+                    ctx.fillStyle = isHighlight ? '#dc3545' : '#0369a1';
+                    ctx.fillText(deg.toString(), cos * numR, sin * numR);
+                }
+            }
+
+            ctx.restore();
+        }
+
+        // ==========================================
+        // 輔助幾何元素繪製
+        // ==========================================
+        function drawCenterPoint(label = 'O') {
+            ctx.save();
+            ctx.fillStyle = '#dc3545';
+            ctx.beginPath();
+            ctx.arc(CENTER_X, CENTER_Y, 4.5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#1e293b';
+            ctx.font = 'bold 16px "Noto Sans TC"';
+            ctx.fillText(label, CENTER_X - 20, CENTER_Y + 20);
+            ctx.restore();
+        }
+
+        function drawPointLabel(x, y, label, offsetX = 8, offsetY = 5, color = '#0d6efd') {
+            ctx.save();
+            ctx.fillStyle = color;
+            ctx.beginPath();
+            ctx.arc(x, y, 4.5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#1e293b';
+            ctx.font = 'bold 16px "Noto Sans TC"';
+            ctx.fillText(label, x + offsetX, y + offsetY);
+            ctx.restore();
+        }
+
+        // ==========================================
+        // 主繪圖函式
+        // ==========================================
+        function draw() {
+            const rect = container.getBoundingClientRect();
+            const dpr = window.devicePixelRatio || 1;
+            ctx.save();
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            ctx.clearRect(0, 0, rect.width, rect.height);
+
+            // 等比例置中縮放邏輯畫布 (800x600)
+            const scale = Math.min(rect.width / LOGICAL_W, rect.height / LOGICAL_H);
+            const offsetX = (rect.width - LOGICAL_W * scale) / 2;
+            const offsetY = (rect.height - LOGICAL_H * scale) / 2;
+            ctx.translate(offsetX, offsetY);
+            ctx.scale(scale, scale);
+
+            const t = progress;
+            const et = easeInOut(t);
+
+            // 計算扇形端點 A 與 B
+            const ax = CENTER_X + RADIUS_PX;
+            const ay = CENTER_Y;
+            const bx = CENTER_X + Math.cos(-TARGET_ANGLE_RAD) * RADIUS_PX;
+            const by = CENTER_Y + Math.sin(-TARGET_ANGLE_RAD) * RADIUS_PX;
+            // 量角器外記號 B' (距離稍微比圓周遠一點或剛好在量角器外緣)
+            const bPrimeR = 205;
+            const bpx = CENTER_X + Math.cos(-TARGET_ANGLE_RAD) * bPrimeR;
+            const bpy = CENTER_Y + Math.sin(-TARGET_ANGLE_RAD) * bPrimeR;
+
+            // ------------------------------------------
+            // 步驟 1：直尺與圓規量取 6 公分半徑
+            // ------------------------------------------
+            if (currentStep === 0) {
+                const rulerX = 225;
+                const rulerY = 410;
+                drawRuler(rulerX, rulerY, 10, 0, 1, t > 0.25);
+
+                // 圓規兩腳張開動畫：從 1cm 張開到 6cm
+                const openProgress = easeInOut(clamp((t - 0.15) / 0.7, 0, 1));
+                const currentOpenPx = (1 + (RADIUS_CM - 1) * openProgress) * CM_TO_PX;
+                drawCompass(rulerX, rulerY, rulerX + currentOpenPx, rulerY, 1);
+
+                // 高亮顯示「6 公分」標記
+                if (t > 0.75) {
+                    const alpha = clamp((t - 0.75) / 0.25, 0, 1);
+                    ctx.save();
+                    ctx.globalAlpha = alpha;
+                    ctx.strokeStyle = '#0d6efd';
+                    ctx.lineWidth = 2;
+                    ctx.setLineDash([5, 4]);
+                    ctx.beginPath();
+                    ctx.moveTo(rulerX, rulerY - 12);
+                    ctx.lineTo(rulerX, rulerY - 35);
+                    ctx.moveTo(rulerX + RADIUS_PX, rulerY - 12);
+                    ctx.lineTo(rulerX + RADIUS_PX, rulerY - 35);
+                    ctx.stroke();
+                    ctx.setLineDash([]);
+
+                    // 雙箭頭線
+                    ctx.beginPath();
+                    ctx.moveTo(rulerX, rulerY - 25);
+                    ctx.lineTo(rulerX + RADIUS_PX, rulerY - 25);
+                    ctx.stroke();
+
+                    ctx.fillStyle = '#0d6efd';
+                    ctx.fillRect(rulerX + RADIUS_PX / 2 - 36, rulerY - 38, 72, 26);
+                    ctx.fillStyle = '#ffffff';
+                    ctx.font = 'bold 14px "Noto Sans TC"';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText('6 公分', rulerX + RADIUS_PX / 2, rulerY - 25);
+                    ctx.restore();
+                }
+            }
+
+            // ------------------------------------------
+            // 步驟 2：畫出半徑 6 公分的圓
+            // ------------------------------------------
+            if (currentStep >= 1) {
+                const circleAngle = currentStep === 1 ? easeInOut(t) * Math.PI * 2 : Math.PI * 2;
+                ctx.save();
+                ctx.strokeStyle = currentStep === 6 ? '#64748b' : '#334155';
+                ctx.lineWidth = 2.5;
+                ctx.beginPath();
+                ctx.arc(CENTER_X, CENTER_Y, RADIUS_PX, 0, circleAngle, false);
+                ctx.stroke();
+                ctx.restore();
+
+                drawCenterPoint('O');
+
+                if (currentStep === 1) {
+                    const pX = CENTER_X + Math.cos(circleAngle) * RADIUS_PX;
+                    const pY = CENTER_Y + Math.sin(circleAngle) * RADIUS_PX;
+                    const compassAlpha = t > 0.92 ? 1 - (t - 0.92) / 0.08 : 1;
+                    drawCompass(CENTER_X, CENTER_Y, pX, pY, compassAlpha);
+                }
+            }
+
+            // ------------------------------------------
+            // 步驟 3：畫出水平半徑 OA
+            // ------------------------------------------
+            if (currentStep >= 2) {
+                const lineProgress = currentStep === 2 ? easeInOut(clamp(t / 0.75, 0, 1)) : 1;
+                const currAx = CENTER_X + RADIUS_PX * lineProgress;
+
+                ctx.save();
+                ctx.strokeStyle = '#0d6efd';
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.moveTo(CENTER_X, CENTER_Y);
+                ctx.lineTo(currAx, CENTER_Y);
+                ctx.stroke();
+                ctx.restore();
+
+                if (lineProgress > 0.95) {
+                    drawPointLabel(ax, ay, 'A', 10, 5);
+                }
+
+                // 顯示 6 公分標籤
+                if (currentStep === 2 && t > 0.65 || currentStep >= 3) {
+                    ctx.save();
+                    ctx.fillStyle = '#0d6efd';
+                    ctx.font = 'bold 14px "Noto Sans TC"';
+                    ctx.textAlign = 'center';
+                    ctx.fillText('6 公分', CENTER_X + RADIUS_PX / 2, CENTER_Y + 22);
+                    ctx.restore();
+                }
+
+                // 直尺出現與淡出
+                if (currentStep === 2) {
+                    let rAlpha = 1;
+                    if (t < 0.15) rAlpha = t / 0.15;
+                    else if (t > 0.8) rAlpha = 1 - (t - 0.8) / 0.2;
+                    drawRuler(CENTER_X, CENTER_Y + 3, 7, 0, rAlpha, false);
+                }
+            }
+
+            // ------------------------------------------
+            // 步驟 4-1：對齊量角器
+            // ------------------------------------------
+            if (currentStep === 3) {
+                const slide = easeOut(t);
+                const startY = CENTER_Y - 120;
+                const currY = startY + (CENTER_Y - startY) * slide;
+                drawProtractor(CENTER_X, currY, 190, slide * 0.95, null);
+            }
+
+            // ------------------------------------------
+            // 步驟 4-2：標記 110° 刻度
+            // ------------------------------------------
+            if (currentStep === 4) {
+                drawProtractor(CENTER_X, CENTER_Y, 190, 0.95, t > 0.2 ? TARGET_ANGLE_DEG : null);
+
+                // 畫出小圓點記號 B'（含閃爍光暈）
+                if (t > 0.35) {
+                    const pulse = 1 + Math.sin(t * Math.PI * 6) * 0.35;
+                    ctx.save();
+                    ctx.fillStyle = 'rgba(220, 53, 69, 0.3)';
+                    ctx.beginPath();
+                    ctx.arc(bpx, bpy, 10 * pulse, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.restore();
+
+                    drawPointLabel(bpx, bpy, "B'", -28, -8, '#dc3545');
+                }
+            }
+
+            // ------------------------------------------
+            // 步驟 4-3：連接圓心與 110° 記號
+            // ------------------------------------------
+            if (currentStep >= 5) {
+                // 在 4-3 保留 B' 記號作為導引
+                if (currentStep === 5) {
+                    drawPointLabel(bpx, bpy, "B'", -28, -8, '#dc3545');
+                }
+
+                const rayProgress = currentStep === 5 ? easeInOut(clamp(t / 0.75, 0, 1)) : 1;
+                const currBx = CENTER_X + (bx - CENTER_X) * rayProgress;
+                const currBy = CENTER_Y + (by - CENTER_Y) * rayProgress;
+
+                ctx.save();
+                ctx.strokeStyle = '#0d6efd';
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.moveTo(CENTER_X, CENTER_Y);
+                ctx.lineTo(currBx, currBy);
+                ctx.stroke();
+                ctx.restore();
+
+                if (rayProgress > 0.95) {
+                    drawPointLabel(bx, by, 'B', -24, -10);
+                }
+
+                // 直尺出現與旋轉對齊
+                if (currentStep === 5) {
+                    let rAlpha = 1;
+                    if (t < 0.15) rAlpha = t / 0.15;
+                    else if (t > 0.85) rAlpha = 1 - (t - 0.85) / 0.15;
+                    drawRuler(CENTER_X, CENTER_Y, 7, -TARGET_ANGLE_RAD, rAlpha, false);
+                }
+            }
+
+            // ------------------------------------------
+            // 步驟 4-4：填滿扇形區域與標記圓心角 110°
+            // ------------------------------------------
+            if (currentStep === 6) {
+                const fillAlpha = easeOut(t) * 0.25;
+                ctx.save();
+                ctx.fillStyle = `rgba(13, 110, 253, ${fillAlpha})`;
+                ctx.beginPath();
+                ctx.moveTo(CENTER_X, CENTER_Y);
+                ctx.arc(CENTER_X, CENTER_Y, RADIUS_PX, 0, -TARGET_ANGLE_RAD, true);
+                ctx.closePath();
+                ctx.fill();
+
+                // 強調扇形外弧線
+                ctx.strokeStyle = '#0d6efd';
+                ctx.lineWidth = 4;
+                ctx.beginPath();
+                ctx.arc(CENTER_X, CENTER_Y, RADIUS_PX, 0, -TARGET_ANGLE_RAD, true);
+                ctx.stroke();
+                ctx.restore();
+
+                // 重繪兩條半徑確保清晰在最上層
+                ctx.save();
+                ctx.strokeStyle = '#0d6efd';
+                ctx.lineWidth = 3.5;
+                ctx.beginPath();
+                ctx.moveTo(CENTER_X, CENTER_Y);
+                ctx.lineTo(ax, ay);
+                ctx.moveTo(CENTER_X, CENTER_Y);
+                ctx.lineTo(bx, by);
+                ctx.stroke();
+                ctx.restore();
+
+                drawCenterPoint('O');
+                drawPointLabel(ax, ay, 'A', 10, 5);
+                drawPointLabel(bx, by, 'B', -24, -10);
+
+                // 繪製圓心角弧線與「110°」
+                const arcAlpha = clamp((t - 0.25) / 0.5, 0, 1);
+                if (arcAlpha > 0) {
+                    ctx.save();
+                    ctx.globalAlpha = arcAlpha;
+                    ctx.strokeStyle = '#dc3545';
+                    ctx.lineWidth = 2.5;
+                    ctx.beginPath();
+                    ctx.arc(CENTER_X, CENTER_Y, 48, 0, -TARGET_ANGLE_RAD, true);
+                    ctx.stroke();
+
+                    const labelRad = -TARGET_ANGLE_RAD / 2;
+                    ctx.fillStyle = '#dc3545';
+                    ctx.font = 'bold 17px "Noto Sans TC"';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText('110°', CENTER_X + Math.cos(labelRad) * 70, CENTER_Y + Math.sin(labelRad) * 70);
+
+                    // 標記第二條半徑 OB 的長度「6 公分」
+                    const midBx = CENTER_X + (bx - CENTER_X) / 2;
+                    const midBy = CENTER_Y + (by - CENTER_Y) / 2;
+                    ctx.fillStyle = '#0d6efd';
+                    ctx.font = 'bold 14px "Noto Sans TC"';
+                    ctx.fillText('6 公分', midBx - 32, midBy + 10);
+                    ctx.restore();
+                }
+            }
+
+            ctx.restore();
+        }
+
+        // ==========================================
+        // 動畫與 UI 控制邏輯
+        // ==========================================
+        function updateUI() {
+            const step = STEPS[currentStep];
+            ui.badge.textContent = step.badge;
+            ui.title.textContent = step.title;
+            ui.hint.textContent = step.hint;
+
+            const pct = Math.round(progress * 100);
+            ui.slider.value = pct;
+            ui.percent.textContent = `${pct}%`;
+
+            ui.btnPrev.disabled = currentStep === 0;
+            ui.btnNext.disabled = currentStep === STEPS.length - 1;
+
+            const overallPct = Math.round(((currentStep + 1) / STEPS.length) * 100);
+            ui.overallBar.style.width = `${overallPct}%`;
+            ui.overallText.textContent = `${currentStep + 1} / ${STEPS.length}`;
+
+            ui.stepItems.forEach((el) => {
+                const sIdx = parseInt(el.dataset.step);
+                el.classList.toggle('active', sIdx === currentStep);
+                const badge = el.querySelector('.badge-step');
+                if (badge) {
+                    badge.classList.toggle('bg-primary', sIdx === currentStep);
+                    badge.classList.toggle('bg-secondary', sIdx !== currentStep);
+                }
+            });
+
+            if (isPlaying) {
+                ui.playIcon.className = 'bi bi-pause-fill me-1';
+                ui.playText.textContent = '暫停';
+            } else {
+                ui.playIcon.className = 'bi bi-play-fill me-1';
+                ui.playText.textContent = progress >= 1 ? '重播動畫' : '播放動畫';
+            }
+        }
+
+        function tick(timestamp) {
+            if (!lastTime) lastTime = timestamp;
+            const dt = timestamp - lastTime;
+            lastTime = timestamp;
+
+            if (isPlaying) {
+                progress += dt / STEPS[currentStep].duration;
+                if (progress >= 1) {
+                    progress = 1;
+                    if (isAutoAll && currentStep < STEPS.length - 1) {
+                        currentStep++;
+                        progress = 0;
+                    } else {
+                        isPlaying = false;
+                        isAutoAll = false;
+                    }
+                }
+                updateUI();
+                draw();
+            }
+
+            if (isPlaying) {
+                animFrameId = requestAnimationFrame(tick);
+            } else {
+                lastTime = 0;
+            }
+        }
+
+        function startPlay() {
+            if (progress >= 1) progress = 0;
+            isPlaying = true;
+            lastTime = 0;
+            updateUI();
+            animFrameId = requestAnimationFrame(tick);
+        }
+
+        function pausePlay() {
+            isPlaying = false;
+            isAutoAll = false;
+            if (animFrameId) cancelAnimationFrame(animFrameId);
+            updateUI();
+        }
+
+        function goToStep(index, autoPlay = true) {
+            pausePlay();
+            currentStep = clamp(index, 0, STEPS.length - 1);
+            progress = 0;
+            updateUI();
+            draw();
+            if (autoPlay) startPlay();
+        }
+
+        // 綁定事件
+        ui.btnPlay.addEventListener('click', () => {
+            if (isPlaying) pausePlay();
+            else startPlay();
+        });
+
+        ui.btnReplay.addEventListener('click', () => {
+            progress = 0;
+            startPlay();
+        });
+
+        ui.btnPrev.addEventListener('click', () => goToStep(currentStep - 1, true));
+        ui.btnNext.addEventListener('click', () => goToStep(currentStep + 1, true));
+
+        ui.btnAutoAll.addEventListener('click', () => {
+            pausePlay();
+            currentStep = 0;
+            progress = 0;
+            isAutoAll = true;
+            startPlay();
+        });
+
+        ui.slider.addEventListener('input', (e) => {
+            pausePlay();
+            progress = parseInt(e.target.value) / 100;
+            updateUI();
+            draw();
+        });
+
+        ui.stepItems.forEach((el) => {
+            el.addEventListener('click', () => {
+                goToStep(parseInt(el.dataset.step), true);
+            });
+        });
+
+        // 初始化
+        window.addEventListener('load', () => {
+            resizeCanvas();
+            updateUI();
+            startPlay();
+        });
+    </script>
+</body>
+
+</html>
